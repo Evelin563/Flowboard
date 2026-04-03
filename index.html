@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=yes">
+    <title>FlowBoard - Diário de Produtividade</title>
+    <!-- Google Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background: #f4f7fc;
+            padding: 16px 12px 32px 12px;
+        }
+
+        .dashboard {
+            max-width: 600px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 28px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.05);
+            overflow: hidden;
+            border: 1px solid rgba(0,0,0,0.05);
+        }
+
+        .card-header {
+            background: #ffffff;
+            padding: 16px 20px;
+            border-bottom: 2px solid #f0eef3;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+        }
+        .card-header h2 {
+            font-size: 1.35rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #1e2b3c, #2c4c6e);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .card-header i {
+            color: #2c6e9e;
+            font-size: 1.3rem;
+        }
+        .card-body {
+            padding: 18px 20px;
+        }
+
+        input, textarea, select, button {
+            border-radius: 16px;
+            border: 1px solid #ddd;
+            padding: 10px 14px;
+            font-size: 0.9rem;
+            width: 100%;
+            margin-top: 6px;
+            margin-bottom: 12px;
+            background: #fefefe;
+        }
+        button {
+            background: #2c6e9e;
+            color: white;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            transition: 0.2s;
+            margin-bottom: 8px;
+        }
+        button:active { opacity: 0.8; transform: scale(0.97);}
+        .btn-secondary {
+            background: #e9ecef;
+            color: #1f3b4c;
+        }
+        .task-item, .exercise-item, .pet-task {
+            background: #f8f9fa;
+            border-radius: 20px;
+            padding: 10px 12px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .status-badge {
+            font-size: 0.7rem;
+            padding: 4px 10px;
+            border-radius: 30px;
+            background: #e2e3e5;
+        }
+        .progress-indicator {
+            font-weight: bold;
+        }
+        .grid-2col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        .inline-icon {
+            margin-right: 5px;
+        }
+        hr {
+            margin: 12px 0;
+        }
+        .login-panel {
+            text-align: center;
+            background: white;
+            border-radius: 32px;
+            padding: 32px 20px;
+            margin-bottom: 20px;
+        }
+        .user-greeting {
+            background: #eef3fa;
+            border-radius: 60px;
+            padding: 6px 16px;
+            font-weight: 500;
+            font-size: 0.85rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .chart-container {
+            max-height: 200px;
+            margin-top: 8px;
+        }
+        .calendar-mini {
+            display: flex;
+            flex-direction: column;
+        }
+        .event-item {
+            background: #f1f5f9;
+            border-radius: 20px;
+            padding: 8px 12px;
+            margin-bottom: 8px;
+        }
+        footer {
+            text-align: center;
+            font-size: 0.7rem;
+            color: #6c757d;
+            margin-top: 20px;
+        }
+        @media (max-width: 480px) {
+            .card-body {
+                padding: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div id="app" class="dashboard"></div>
+
+<script type="module">
+    // Firebase modular imports
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    
+    // 🔧 SUBSTITUA ESTAS CREDENCIAIS PELAS DO SEU PROJETO FIREBASE 🔧
+    const firebaseConfig = {
+        apiKey: "AIzaSyDummyReplaceWithYourKey",
+        authDomain: "seu-app.firebaseapp.com",
+        projectId: "seu-projeto-id",
+        storageBucket: "seu-app.appspot.com",
+        messagingSenderId: "123456789",
+        appId: "1:123456789:web:abcdef"
+    };
+    
+    // Inicialização
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const provider = new GoogleAuthProvider();
+    const db = getFirestore(app);
+    
+    let currentUser = null;
+    let productivityChart = null;
+    const appDiv = document.getElementById("app");
+    
+    function renderLoginScreen() {
+        appDiv.innerHTML = `
+            <div class="login-panel">
+                <i class="fas fa-heart" style="font-size: 48px; color: #2c6e9e; margin-bottom: 16px;"></i>
+                <h2 style="margin-bottom: 8px;">FlowBoard</h2>
+                <p style="margin-bottom: 24px; color: #5f6c7a;">Sua central diária de evolução</p>
+                <button id="googleLoginBtn" style="background: #1f3b4c; width: auto; padding: 12px 24px; display: inline-flex; gap: 8px; align-items: center;">
+                    <i class="fab fa-google"></i> Entrar com Google
+                </button>
+                <p style="margin-top: 20px; font-size: 12px;">Salvamento automático em nuvem</p>
+            </div>
+        `;
+        document.getElementById("googleLoginBtn")?.addEventListener("click", () => {
+            signInWithPopup(auth, provider).catch(err => alert("Erro login: "+err.message));
+        });
+    }
+    
+    async function renderDashboard(user) {
+        const uid = user.uid;
+        const userDocRef = doc(db, "users", uid);
+        let userData = {};
+        const snap = await getDoc(userDocRef);
+        if (snap.exists()) {
+            userData = snap.data();
+        } else {
+            userData = {
+                alimentacao: { meals: [], lastAnalysis: "Nenhuma refeição registrada", protein: 0, carbs: 0, healthyStatus: "Aguardando dados" },
+                gym: { weeklyPlan: { Segunda: "Glúteo: Agachamento sumô", Terça: "Elevação pélvica", Quarta: "Cadeira abdutora", Quinta: "Agachamento búlgaro", Sexta: "Stiff", Sabado: "Alongamento", Domingo: "Descanso" }, exercisesDone: {} },
+                estudos: { weeklySchedule: { Segunda: "Matemática", Terça: "Português", Quarta: "Programação", Quinta: "Inglês", Sexta: "Banco de Dados", Sabado: "Revisão", Domingo: "Planejamento" }, summaries: [], dataManipulation: "Área de anotações" },
+                trabalho: { tasks: [], dailySummary: "Resumo produtivo..." },
+                petCare: { alimentacaoPet: false, agua: false, satisfacao: false, carinho: false, lastUpdate: null },
+                sono: { inicio: "22:00", fim: "06:30", analysis: "Análise pendente" },
+                socialReports: [],
+                calendarEvents: [],
+                productivityLog: {}
+            };
+            await setDoc(userDocRef, userData);
+        }
+        
+        function buildHTMLFromData(data) {
+            const workTasks = data.trabalho?.tasks || [];
+            const pet = data.petCare || { alimentacaoPet: false, agua: false, satisfacao: false, carinho: false };
+            const gymPlan = data.gym?.weeklyPlan || {};
+            const studySchedule = data.estudos?.weeklySchedule || {};
+            const summariesList = data.estudos?.summaries || [];
+            const socialReports = data.socialReports || [];
+            const calendarEvents = data.calendarEvents || [];
+            
+            return `
+                <div class="dashboard">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                        <div class="user-greeting"><i class="fas fa-user-circle"></i> ${user.displayName || user.email} <span style="font-size:10px;">✨</span></div>
+                        <button id="logoutBtn" style="background: none; color:#888; width: auto; padding: 6px 12px; border:1px solid #ccc;">Sair</button>
+                    </div>
+                    
+                    <!-- 1 - ALIMENTAÇÃO -->
+                    <div class="card">
+                        <div class="card-header"><h2><i class="fas fa-apple-alt"></i> Alimentação</h2><span style="font-size:12px;">análise nutricional</span></div>
+                        <div class="card-body">
+                            <div class="grid-2col">
+                                <div><label>Proteína (g)</label><input type="number" id="proteinInput" value="${data.alimentacao?.protein || 0}" placeholder="ex: 30"></div>
+                                <div><label>Carboidratos (g)</label><input type="number" id="carbsInput" value="${data.alimentacao?.carbs || 0}" placeholder="ex: 45"></div>
+                            </div>
+                            <button id="saveMealBtn">Registrar refeição + análise</button>
+                            <div id="mealAnalysis" style="background:#eef2f5; border-radius:20px; padding:12px; margin-top:10px;">
+                                <strong>📊 Status:</strong> ${data.alimentacao?.healthyStatus || "Nenhum dado"}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 2 - GYM (treino glúteos + cronograma) -->
+                    <div class="card">
+                        <div class="card-header"><h2><i class="fas fa-dumbbell"></i> Gym - Glúteos</h2><span>semanal</span></div>
+                        <div class="card-body">
+                            <div id="weeklyGymPlan">
+                                ${Object.entries(gymPlan).map(([day, exercise]) => `
+                                    <div style="margin-bottom:8px;"><strong>${day}:</strong> 
+                                        <input type="text" class="gymExerciseInput" data-day="${day}" value="${exercise}" style="margin-top:0; width:70%; display:inline-block;">
+                                        <i class="fas fa-check-circle" style="color:green; margin-left:5px;"></i>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            <button id="saveGymPlanBtn">Salvar plano semanal</button>
+                            <div style="font-size:13px; margin-top:8px;">✅ Treino completo: siga o cronograma</div>
+                        </div>
+                    </div>
+                    
+                    <!-- 3 - ESTUDOS (cronograma editável + resumos) -->
+                    <div class="card">
+                        <div class="card-header"><h2><i class="fas fa-book-open"></i> Estudos</h2><span>plano + resumos</span></div>
+                        <div class="card-body">
+                            <div><strong>Cronograma semanal</strong></div>
+                            ${Object.entries(studySchedule).map(([day, subject]) => `
+                                <div style="display:flex; gap:6px; margin-bottom:8px;"><span style="width:70px;">${day}</span><input type="text" class="studyInput" data-day="${day}" value="${subject}" style="flex:1;"></div>
+                            `).join('')}
+                            <button id="saveStudyPlanBtn">Salvar grade</button>
+                            <hr>
+                            <div><strong>📝 Resumos / Anotações</strong> <button id="addSummaryBtn" class="btn-secondary" style="padding:4px 10px;">+ Adicionar</button></div>
+                            <div id="summariesArea">
+                                ${summariesList.map((s, idx) => `<div class="task-item">📌 ${s} <i class="fas fa-trash-alt" style="margin-left:auto; color:gray; cursor:pointer;" data-summary-idx="${idx}"></i></div>`).join('')}
+                            </div>
+                            <textarea id="dataManipulation" rows="2" placeholder="Área para manipulação de dados, cálculos, etc">${data.estudos?.dataManipulation || ''}</textarea>
+                            <button id="saveDataManipulationBtn">Salvar anotações avançadas</button>
+                        </div>
+                    </div>
+                    
+                    <!-- 4 - TRABALHO (lista de tarefas com status) -->
+                    <div class="card">
+                        <div class="card-header"><h2><i class="fas fa-briefcase"></i> Trabalho</h2><span>tasks + resumo</span></div>
+                        <div class="card-body">
+                            <div><input type="text" id="newTaskTitle" placeholder="Nova tarefa"><select id="newTaskStatus"><option>não concluído</option><option>em andamento</option><option>concluído</option></select><button id="addTaskBtn">Adicionar</button></div>
+                            <div id="tasksList">
+                                ${workTasks.map((t, idx) => `<div class="task-item"><span>${t.title}</span> <select class="task-status" data-idx="${idx}"><option ${t.status === 'não concluído' ? 'selected' : ''}>não concluído</option><option ${t.status === 'em andamento' ? 'selected' : ''}>em andamento</option><option ${t.status === 'concluído' ? 'selected' : ''}>concluído</option></select> <i class="fas fa-trash" style="cursor:pointer;" data-task-idx="${idx}"></i></div>`).join('')}
+                            </div>
+                            <textarea id="dailySummaryWork" rows="2" placeholder="Resumo produtivo do dia...">${data.trabalho?.dailySummary || ''}</textarea>
+                            <button id="saveWorkSummaryBtn">Salvar resumo</button>
+                        </div>
+                    </div>
+                    
+                    <!-- 5 - JAVA & CARVÃO (Pet: alimentação, água, satisfação, carinho) -->
+                    <div class="card">
+                        <div class="card-header"><h2><i class="fas fa-paw"></i> Java & Carvão</h2><span>cuidados diários</span></div>
+                        <div class="card-body">
+                            <div class="pet-task"><label><input type="checkbox" id="petFood" ${pet.alimentacaoPet ? 'checked' : ''}> 🍖 Alimentação</label></div>
+                            <div class="pet-task"><label><input type="checkbox" id="petWater" ${pet.agua ? 'checked' : ''}> 💧 Água</label></div>
+                            <div class="pet-task"><label><input type="checkbox" id="petSat" ${pet.satisfacao ? 'checked' : ''}> 😊 Satisfação</label></div>
+                            <div class="pet-task"><label><input type="checkbox" id="petLove" ${pet.carinho ? 'checked' : ''}> ❤️ Carinho</label></div>
+                            <button id="savePetCareBtn">Salvar cuidados</button>
+                        </div>
+                    </div>
+                    
+                    <!-- 6 - SONO -->
+                    <div class="card">
+                        <div class="card-header"><h2><i class="fas fa-moon"></i> Sono</h2><span>qualidade</span></div>
+                        <div class="card-body">
+                            <div class="grid-2col">
+                                <div><label>Início (hh:mm)</label><input type="time" id="sleepStart" value="${data.sono?.inicio || '22:00'}"></div>
+                                <div><label>Fim (hh:mm)</label><input type="time" id="sleepEnd" value="${data.sono?.fim || '06:30'}"></div>
+                            </div>
+                            <button id="analyzeSleepBtn">Analisar sono</button>
+                            <div id="sleepAnalysisDisplay" style="background:#eef2f5; border-radius:16px; padding:10px; margin-top:10px;">${data.sono?.analysis || 'Clique para analisar'}</div>
+                        </div>
+                    </div>
+                    
+                    <!-- 7 - RELATÓRIO SOCIAL -->
+                    <div class="card">
+                        <div class="card-header"><h2><i class="fas fa-users"></i> Interações Sociais</h2></div>
+                        <div class="card-body">
+                            <input type="text" id="socialDate" placeholder="Data (ex: 2025-03-26)" value="${new Date().toISOString().slice(0,10)}">
+                            <textarea id="socialContent" rows="2" placeholder="O que fez hoje? interações, sentimentos..."></textarea>
+                            <button id="addSocialReportBtn">Salvar relato</button>
+                            <div id="socialReportsList">
+                                ${socialReports.map(r => `<div class="event-item"><strong>${r.dateStr}</strong><br>${r.content.substring(0,80)} <i class="fas fa-trash-alt" style="float:right; cursor:pointer;" data-date="${r.dateStr}"></i></div>`).join('')}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 8 - GRÁFICO PRODUTIVIDADE diária, semanal, mensal -->
+                    <div class="card">
+                        <div class="card-header"><h2><i class="fas fa-chart-line"></i> Produtividade</h2><span>diária/semanal/mensal</span></div>
+                        <div class="card-body">
+                            <div style="display:flex; gap:8px; margin-bottom:12px;">
+                                <button id="chartDailyBtn">Diário</button>
+                                <button id="chartWeeklyBtn">Semanal</button>
+                                <button id="chartMonthlyBtn">Mensal</button>
+                            </div>
+                            <canvas id="productivityChartCanvas" style="width:100%; max-height:180px;"></canvas>
+                        </div>
+                    </div>
+                    
+                    <!-- 9 - CALENDÁRIO com agenda -->
+                    <div class="card">
+                        <div class="card-header"><h2><i class="fas fa-calendar-alt"></i> Agenda</h2><span>datas importantes</span></div>
+                        <div class="card-body">
+                            <input type="date" id="eventDate"><input type="text" id="eventTitle" placeholder="Título evento"><button id="addEventBtn">Adicionar evento</button>
+                            <div id="eventsList">
+                                ${calendarEvents.map(ev => `<div class="event-item"><strong>${ev.date}</strong> - ${ev.title}<i class="fas fa-trash" style="float:right; cursor:pointer;" data-event-id="${ev.id || ev.title+ev.date}"></i></div>`).join('')}
+                            </div>
+                        </div>
+                    </div>
+                    <footer>Dados salvos automaticamente na nuvem • Atualização diária 24h</footer>
+                </div>
+            `;
+        }
+        
+        const unsubscribe = onSnapshot(userDocRef, (docSnap) => {
+            if (docSnap.exists()) {
+                const freshData = docSnap.data();
+                appDiv.innerHTML = buildHTMLFromData(freshData);
+                attachEventListeners(freshData, userDocRef);
+                renderChart(freshData, 'daily');
+            }
+        });
+        
+        function attachEventListeners(data, docRef) {
+            // Alimentação
+            document.getElementById("saveMealBtn")?.addEventListener("click", async () => {
+                const protein = parseFloat(document.getElementById("proteinInput")?.value) || 0;
+                const carbs = parseFloat(document.getElementById("carbsInput")?.value) || 0;
+                let healthyStatus = "";
+                if (protein >= 25 && carbs <= 60) healthyStatus = "✅ Refeição equilibrada! Boas proteínas e carbos moderados.";
+                else if (protein < 15) healthyStatus = "⚠️ Pouca proteína, tente incluir mais fontes magras.";
+                else healthyStatus = "🍽️ Refeição registrada, ajuste conforme objetivo.";
+                await updateDoc(docRef, { "alimentacao.protein": protein, "alimentacao.carbs": carbs, "alimentacao.healthyStatus": healthyStatus });
+            });
+            
+            // Gym
+            document.getElementById("saveGymPlanBtn")?.addEventListener("click", async () => {
+                const newPlan = {};
+                document.querySelectorAll(".gymExerciseInput").forEach(inp => { newPlan[inp.dataset.day] = inp.value; });
+                await updateDoc(docRef, { "gym.weeklyPlan": newPlan });
+            });
+            
+            // Estudos
+            document.getElementById("saveStudyPlanBtn")?.addEventListener("click", async () => {
+                const newSchedule = {};
+                document.querySelectorAll(".studyInput").forEach(inp => { newSchedule[inp.dataset.day] = inp.value; });
+                await updateDoc(docRef, { "estudos.weeklySchedule": newSchedule });
+            });
+            document.getElementById("addSummaryBtn")?.addEventListener("click", async () => {
+                const newSummary = prompt("Digite seu resumo/nota:");
+                if (newSummary) {
+                    const current = data.estudos?.summaries || [];
+                    await updateDoc(docRef, { "estudos.summaries": [...current, newSummary] });
+                }
+            });
+            document.getElementById("saveDataManipulationBtn")?.addEventListener("click", async () => {
+                const manip = document.getElementById("dataManipulation")?.value;
+                await updateDoc(docRef, { "estudos.dataManipulation": manip });
+            });
+            document.querySelectorAll("[data-summary-idx]").forEach(el => {
+                el.addEventListener("click", async (e) => {
+                    const idx = parseInt(el.dataset.summaryIdx);
+                    const newList = [...(data.estudos?.summaries || [])];
+                    newList.splice(idx,1);
+                    await updateDoc(docRef, { "estudos.summaries": newList });
+                });
+            });
+            
+            // Trabalho
+            document.getElementById("addTaskBtn")?.addEventListener("click", async () => {
+                const title = document.getElementById("newTaskTitle")?.value;
+                const status = document.getElementById("newTaskStatus")?.value;
+                if(title){
+                    const tasks = [...(data.trabalho?.tasks || [])];
+                    tasks.push({ title, status });
+                    await updateDoc(docRef, { "trabalho.tasks": tasks });
+                }
+            });
+            document.querySelectorAll(".task-status").forEach(sel => {
+                sel.addEventListener("change", async (e) => {
+                    const idx = sel.dataset.idx;
+                    const tasks = [...(data.trabalho?.tasks || [])];
+                    if(tasks[idx]) tasks[idx].status = sel.value;
+                    await updateDoc(docRef, { "trabalho.tasks": tasks });
+                });
+            });
+            document.querySelectorAll("[data-task-idx]").forEach(icon => {
+                icon.addEventListener("click", async (e) => {
+                    const idx = icon.dataset.taskIdx;
+                    let tasks = [...(data.trabalho?.tasks || [])];
+                    tasks.splice(idx,1);
+                    await updateDoc(docRef, { "trabalho.tasks": tasks });
+                });
+            });
+            document.getElementById("saveWorkSummaryBtn")?.addEventListener("click", async () => {
+                const summary = document.getElementById("dailySummaryWork")?.value;
+                await updateDoc(docRef, { "trabalho.dailySummary": summary });
+            });
+            
+            // Pet
+            document.getElementById("savePetCareBtn")?.addEventListener("click", async () => {
+                const petData = {
+                    alimentacaoPet: document.getElementById("petFood")?.checked,
+                    agua: document.getElementById("petWater")?.checked,
+                    satisfacao: document.getElementById("petSat")?.checked,
+                    carinho: document.getElementById("petLove")?.checked,
+                    lastUpdate: new Date().toISOString()
+                };
+                await updateDoc(docRef, { "petCare": petData });
+            });
+            
+            // Sono
+            document.getElementById("analyzeSleepBtn")?.addEventListener("click", async () => {
+                const start = document.getElementById("sleepStart")?.value;
+                const end = document.getElementById("sleepEnd")?.value;
+                let analysis = "Análise: ";
+                if(start && end){
+                    const [sh, sm] = start.split(":").map(Number);
+                    const [eh, em] = end.split(":").map(Number);
+                    let duration = (eh*60+em) - (sh*60+sm);
+                    if(duration<0) duration += 24*60;
+                    const hours = (duration/60).toFixed(1);
+                    analysis = `😴 Duração: ${hours}h. ${hours>=7 ? "Sono adequado! 😊" : "Tente dormir mais para recuperação."}`;
+                } else analysis = "Preencha horários.";
+                await updateDoc(docRef, { "sono.inicio": start, "sono.fim": end, "sono.analysis": analysis });
+            });
+            
+            // Social
+            document.getElementById("addSocialReportBtn")?.addEventListener("click", async () => {
+                const dateStr = document.getElementById("socialDate")?.value;
+                const content = document.getElementById("socialContent")?.value;
+                if(dateStr && content){
+                    const reports = [...(data.socialReports || [])];
+                    reports.push({ dateStr, content });
+                    await updateDoc(docRef, { socialReports: reports });
+                }
+            });
+            document.querySelectorAll("[data-date]").forEach(delIcon => {
+                delIcon.addEventListener("click", async (e) => {
+                    const dateToDel = delIcon.dataset.date;
+                    let reports = [...(data.socialReports || [])];
+                    reports = reports.filter(r => r.dateStr !== dateToDel);
+                    await updateDoc(docRef, { socialReports: reports });
+                });
+            });
+            
+            // Calendário
+            document.getElementById("addEventBtn")?.addEventListener("click", async () => {
+                const date = document.getElementById("eventDate")?.value;
+                const title = document.getElementById("eventTitle")?.value;
+                if(date && title){
+                    const events = [...(data.calendarEvents || [])];
+                    events.push({ date, title, id: Date.now().toString() });
+                    await updateDoc(docRef, { calendarEvents: events });
+                }
+            });
+            document.querySelectorAll("[data-event-id]").forEach(evDel => {
+                evDel.addEventListener("click", async () => {
+                    const id = evDel.dataset.eventId;
+                    let events = [...(data.calendarEvents || [])];
+                    events = events.filter(ev => ev.id !== id);
+                    await updateDoc(docRef, { calendarEvents: events });
+                });
+            });
+            
+            // Gráfico
+            document.getElementById("chartDailyBtn")?.addEventListener("click",()=>renderChart(data,'daily'));
+            document.getElementById("chartWeeklyBtn")?.addEventListener("click",()=>renderChart(data,'weekly'));
+            document.getElementById("chartMonthlyBtn")?.addEventListener("click",()=>renderChart(data,'monthly'));
+        }
+        
+        function renderChart(data, periodo) {
+            const tasks = data.trabalho?.tasks || [];
+            const completedCount = tasks.filter(t => t.status === 'concluído').length;
+            const total = tasks.length || 1;
+            const productivityScore = (completedCount/total)*100;
+            let labels = [], values = [];
+            if(periodo === 'daily') { labels = ['Hoje']; values = [productivityScore]; }
+            else if(periodo === 'weekly') { labels = ['Seg','Ter','Qua','Qui','Sex','Sáb']; values = [65,70,productivityScore,80,75,68]; }
+            else { labels = ['Semana 1','Semana 2','Semana 3','Semana 4']; values = [50,68,productivityScore,82]; }
+            const ctx = document.getElementById('productivityChartCanvas')?.getContext('2d');
+            if(productivityChart) productivityChart.destroy();
+            if(ctx) productivityChart = new Chart(ctx, { type: 'bar', data: { labels, datasets: [{ label: 'Produtividade %', data: values, backgroundColor: '#2c6e9e' }] } });
+        }
+        
+        document.getElementById("logoutBtn")?.addEventListener("click", () => signOut(auth));
+    }
+    
+    onAuthStateChanged(auth, (user) => {
+        currentUser = user;
+        if (user) {
+            renderDashboard(user).catch(err => { console.error(err); appDiv.innerHTML = "<div>Erro ao carregar dashboard. Verifique Firebase config.</div>"; });
+        } else {
+            renderLoginScreen();
+        }
+    });
+    
+    if (firebaseConfig.apiKey === "AIzaSyDummyReplaceWithYourKey") {
+        setTimeout(() => {
+            if (!currentUser) appDiv.innerHTML = '<div class="login-panel" style="color:red;">⚠️ Configure o Firebase corretamente no código (apiKey, authDomain, etc). Crie um projeto em console.firebase.google.com e ative Auth/Google e Firestore.</div>';
+        }, 100);
+    }
+</script>
+</body>
+</html>

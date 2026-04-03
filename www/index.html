@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>B+L · Organização Diária</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: #fef8f0;
+            color: #3a2c28;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Container principal (estrutura iPhone) */
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+            position: relative;
+        }
+
+        /* Área de conteúdo (rolável) */
+        .view-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px 18px 12px;
+            scroll-behavior: smooth;
+        }
+
+        /* Estilo dos cards (iguais ao anterior, mas agora dentro da view) */
+        .card {
+            background: #ffffff;
+            border-radius: 36px;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.02);
+            margin-bottom: 24px;
+            overflow: hidden;
+            border: 1px solid #ffede2;
+        }
+        .card-header {
+            padding: 20px 24px 12px;
+            border-bottom: 1px solid #ffede2;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .card-header h2 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #c47a5a;
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .card-header i {
+            font-size: 1.6rem;
+            color: #e3a587;
+        }
+        .card-header span {
+            font-size: 0.7rem;
+            background: #fef2ea;
+            padding: 5px 14px;
+            border-radius: 50px;
+            color: #b87a5a;
+            font-weight: 500;
+        }
+        .card-body {
+            padding: 20px 24px 24px;
+        }
+
+        /* Formulários */
+        input, textarea, select {
+            border-radius: 28px;
+            border: 1px solid #fee2d4;
+            padding: 12px 18px;
+            font-size: 0.95rem;
+            font-family: inherit;
+            width: 100%;
+            margin-top: 6px;
+            margin-bottom: 16px;
+            background: #fffbf8;
+            transition: 0.2s;
+        }
+        input:focus, textarea:focus, select:focus {
+            outline: none;
+            border-color: #e3a587;
+            box-shadow: 0 0 0 3px rgba(227,165,135,0.2);
+        }
+        button {
+            border-radius: 40px;
+            background: #e3a587;
+            color: white;
+            font-weight: 600;
+            border: none;
+            padding: 12px 20px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: 0.2s;
+            margin-bottom: 12px;
+            width: 100%;
+        }
+        button:active {
+            transform: scale(0.97);
+            background: #d48d6b;
+        }
+        .btn-secondary {
+            background: #fcf3ec;
+            color: #b87a5a;
+            border: 1px solid #fee2d4;
+        }
+        .exercise-suggestions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 15px 0 8px;
+        }
+        .exercise-btn {
+            background: #fef2ea;
+            color: #b87a5a;
+            font-size: 0.75rem;
+            padding: 6px 16px;
+            width: auto;
+            margin: 0;
+            border-radius: 50px;
+            border: none;
+            box-shadow: none;
+        }
+        .task-item, .pet-task {
+            background: #fef9f5;
+            border-radius: 28px;
+            padding: 12px 18px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            border: 1px solid #fee2d4;
+        }
+        .grid-2col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+        hr {
+            margin: 20px 0;
+            border: 0;
+            height: 1px;
+            background: #fee2d4;
+        }
+        .water-progress {
+            background: #fef2ea;
+            border-radius: 40px;
+            height: 20px;
+            overflow: hidden;
+            margin: 14px 0;
+        }
+        .water-fill {
+            background: linear-gradient(90deg, #e3a587, #f7c9b0);
+            width: 0%;
+            height: 100%;
+            border-radius: 40px;
+            transition: width 0.3s;
+        }
+        .water-stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+        .water-buttons {
+            display: flex;
+            gap: 12px;
+            margin: 12px 0;
+        }
+        .water-buttons button {
+            width: auto;
+            flex: 1;
+            background: #fef2ea;
+            color: #b87a5a;
+            margin-bottom: 0;
+        }
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 6px;
+            margin: 16px 0;
+        }
+        .calendar-day {
+            text-align: center;
+            font-size: 0.8rem;
+            padding: 8px 0;
+            background: #fef9f5;
+            border-radius: 30px;
+        }
+        .calendar-day-name {
+            font-weight: 600;
+            color: #b87a5a;
+            font-size: 0.7rem;
+            background: none;
+        }
+        .has-event {
+            background: #e3a587;
+            color: white;
+            font-weight: 600;
+        }
+        .event-item {
+            background: #fef9f5;
+            border-radius: 28px;
+            padding: 12px 18px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        i.fa-trash-alt, i.fa-trash {
+            cursor: pointer;
+            opacity: 0.7;
+        }
+
+        /* Barra inferior estilo iPhone */
+        .bottom-tab-bar {
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(20px);
+            border-top: 0.5px solid rgba(0,0,0,0.08);
+            padding: 8px 12px 12px;
+            display: flex;
+            overflow-x: auto;
+            gap: 6px;
+            scrollbar-width: thin;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.02);
+        }
+        .bottom-tab-bar::-webkit-scrollbar {
+            height: 2px;
+        }
+        .tab-icon {
+            flex: 0 0 auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 8px 12px;
+            border-radius: 40px;
+            background: transparent;
+            transition: all 0.2s;
+            cursor: pointer;
+            min-width: 70px;
+        }
+        .tab-icon i {
+            font-size: 1.4rem;
+            color: #c47a5a;
+            margin-bottom: 4px;
+        }
+        .tab-icon span {
+            font-size: 0.65rem;
+            font-weight: 500;
+            color: #b87a5a;
+        }
+        .tab-icon.active {
+            background: #fef2ea;
+        }
+        .tab-icon.active i,
+        .tab-icon.active span {
+            color: #e3a587;
+            font-weight: 600;
+        }
+        .tab-icon:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+    <div id="splash" style="position:fixed; top:0; left:0; width:100%; height:100%; background:#ffffff; display:flex; justify-content:center; align-items:center; z-index:2000; transition:opacity 0.4s;">
+        <h1 style="font-size:3.8rem; font-weight:800; background:linear-gradient(135deg, #f3a683, #f7d794); background-clip:text; -webkit-background-clip:text; color:transparent;">B+L</h1>
+    </div>
+
+    <div id="app" style="display:none; height:100vh; flex-direction:column;">
+        <div class="app-container">
+            <div class="view-container" id="viewContainer"></div>
+            <div class="bottom-tab-bar" id="bottomTabBar"></div>
+        </div>
+    </div>
+
+    <script>
+        // ---------- DADOS PADRÃO ----------
+        const defaultData = {
+            alimentacao: { protein: 0, carbs: 0, healthyStatus: "Aguardando dados" },
+            gym: {
+                weeklyPlan: {
+                    Segunda: "Agachamento sumô", Terça: "Elevação pélvica", Quarta: "Cadeira abdutora",
+                    Quinta: "Agachamento búlgaro", Sexta: "Stiff", Sabado: "Alongamento", Domingo: "Descanso"
+                }
+            },
+            estudos: {
+                weeklySchedule: {
+                    Segunda: "Matemática", Terça: "Português", Quarta: "Programação",
+                    Quinta: "Inglês", Sexta: "Banco de Dados", Sabado: "Revisão", Domingo: "Planejamento"
+                },
+                summaries: [],
+                dataManipulation: "Área de anotações"
+            },
+            trabalho: { tasks: [], dailySummary: "Resumo produtivo..." },
+            petCare: { alimentacaoPet: false, agua: false, satisfacao: false, carinho: false, lastUpdate: null },
+            sono: { inicio: "22:00", fim: "06:30", analysis: "Clique para analisar" },
+            socialReports: [],
+            calendarEvents: [],
+            waterIntake: { goal: 2000, consumed: 0 }
+        };
+
+        let userData = {};
+        let activeTab = "agua"; // tab atual
+        let currentChart = null; // para o gráfico
+
+        function loadData() {
+            const stored = localStorage.getItem("bl_data");
+            if (stored) {
+                userData = JSON.parse(stored);
+                if (!userData.waterIntake) userData.waterIntake = { goal: 2000, consumed: 0 };
+            } else {
+                userData = JSON.parse(JSON.stringify(defaultData));
+            }
+        }
+        function saveData() {
+            localStorage.setItem("bl_data", JSON.stringify(userData));
+        }
+
+        // Funções auxiliares de calendário
+        function generateCalendar(events) {
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = today.getMonth();
+            const firstDay = new Date(year, month, 1);
+            const lastDay = new Date(year, month + 1, 0);
+            const startDayOfWeek = firstDay.getDay();
+            const daysInMonth = lastDay.getDate();
+            const daysArray = [];
+            const prevMonthLast = new Date(year, month, 0).getDate();
+            for (let i = startDayOfWeek - 1; i >= 0; i--) {
+                daysArray.push({ date: prevMonthLast - i, isCurrentMonth: false });
+            }
+            for (let i = 1; i <= daysInMonth; i++) {
+                const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(i).padStart(2,'0')}`;
+                const hasEvent = events.some(e => e.date === dateStr);
+                daysArray.push({ date: i, isCurrentMonth: true, hasEvent, fullDate: dateStr });
+            }
+            const remaining = 42 - daysArray.length;
+            for (let i = 1; i <= remaining; i++) {
+                daysArray.push({ date: i, isCurrentMonth: false });
+            }
+            return daysArray;
+        }
+
+        // Renderiza a view ativa com os dados atuais
+        function renderActiveView() {
+            const container = document.getElementById("viewContainer");
+            if (!container) return;
+
+            const data = userData;
+            let html = "";
+
+            switch (activeTab) {
+                case "agua":
+                    const water = data.waterIntake;
+                    const percent = (water.consumed / water.goal) * 100;
+                    html = `
+                        <div class="card">
+                            <div class="card-header"><h2><i class="fas fa-tint"></i> Hidratação</h2><span>meta diária</span></div>
+                            <div class="card-body">
+                                <div class="water-stats"><span>🎯 Meta: ${water.goal} ml</span><span>💧 Consumido: ${water.consumed} ml</span></div>
+                                <div class="water-progress"><div class="water-fill" style="width: ${percent}%;"></div></div>
+                                <div class="water-buttons"><button id="waterAdd200">+200 ml</button><button id="waterAdd500">+500 ml</button><button id="waterReset">zerar</button></div>
+                            </div>
+                        </div>
+                    `;
+                    break;
+                case "alimentacao":
+                    html = `
+                        <div class="card">
+                            <div class="card-header"><h2><i class="fas fa-apple-alt"></i> Alimentação</h2><span>análise</span></div>
+                            <div class="card-body">
+                                <div class="grid-2col"><div><label>🥩 Proteína (g)</label><input type="number" id="proteinInput" value="${data.alimentacao?.protein || 0}"></div>
+                                <div><label>🍞 Carboidratos (g)</label><input type="number" id="carbsInput" value="${data.alimentacao?.carbs || 0}"></div></div>
+                                <button id="saveMealBtn">Registrar refeição</button>
+                                <div style="background:#fef9f5; border-radius:28px; padding:12px;"><strong>📊 Status:</strong> ${data.alimentacao?.healthyStatus || "Nenhum dado"}</div>
+                            </div>
+                        </div>
+                    `;
+                    break;
+                case "gym":
+                    const gymPlan = data.gym?.weeklyPlan || {};
+                    const commonExercises = [
+                        "Agachamento sumô", "Elevação pélvica", "Cadeira abdutora", "Agachamento búlgaro",
+                        "Stiff", "Cadeira flexora", "Leg press", "Afundo", "Glúteo no crossover",
+                        "Coice na polia", "Abdução", "Agachamento livre"
+                    ];
+                    let gymHtml = `<div class="card"><div class="card-header"><h2><i class="fas fa-dumbbell"></i> Gym</h2><span>monte seu treino</span></div><div class="card-body">`;
+                    for (let [day, exercise] of Object.entries(gymPlan)) {
+                        gymHtml += `<div style="margin-bottom:14px;"><div style="font-weight:500; margin-bottom:4px;">${day}</div>
+                        <input type="text" class="gymExerciseInput" data-day="${day}" value="${exercise.replace(/"/g, '&quot;')}"></div>`;
+                    }
+                    gymHtml += `<div class="exercise-suggestions" id="exerciseSuggestions">`;
+                    commonExercises.forEach(ex => {
+                        gymHtml += `<button type="button" class="exercise-btn" data-exercise="${ex.replace(/"/g, '&quot;')}">${ex}</button>`;
+                    });
+                    gymHtml += `</div><button id="saveGymPlanBtn">Salvar treino</button></div></div>`;
+                    html = gymHtml;
+                    break;
+                case "estudos":
+                    const studySchedule = data.estudos?.weeklySchedule || {};
+                    const summariesList = data.estudos?.summaries || [];
+                    html = `
+                        <div class="card">
+                            <div class="card-header"><h2><i class="fas fa-book-open"></i> Estudos</h2><span>cronograma</span></div>
+                            <div class="card-body">
+                                ${Object.entries(studySchedule).map(([day, subject]) => `
+                                    <div style="display:flex; gap:8px; margin-bottom:10px;"><span style="width:70px;">${day}</span><input type="text" class="studyInput" data-day="${day}" value="${subject.replace(/"/g, '&quot;')}" style="flex:1;"></div>
+                                `).join('')}
+                                <button id="saveStudyPlanBtn">Salvar grade</button>
+                                <hr>
+                                <div><strong>📝 Resumos</strong> <button id="addSummaryBtn" class="btn-secondary" style="padding:6px 12px; width:auto;">+ Adicionar</button></div>
+                                <div id="summariesArea">${summariesList.map((s, idx) => `<div class="task-item">📌 ${s} <i class="fas fa-trash-alt" style="margin-left:auto;" data-summary-idx="${idx}"></i></div>`).join('')}</div>
+                                <textarea id="dataManipulation" rows="2" placeholder="Anotações">${data.estudos?.dataManipulation || ''}</textarea>
+                                <button id="saveDataManipulationBtn">Salvar anotações</button>
+                            </div>
+                        </div>
+                    `;
+                    break;
+                case "trabalho":
+                    const workTasks = data.trabalho?.tasks || [];
+                    html = `
+                        <div class="card">
+                            <div class="card-header"><h2><i class="fas fa-briefcase"></i> Trabalho</h2><span>tarefas</span></div>
+                            <div class="card-body">
+                                <div><input type="text" id="newTaskTitle" placeholder="Nova tarefa"><select id="newTaskStatus"><option>não concluído</option><option>em andamento</option><option>concluído</option></select><button id="addTaskBtn">Adicionar</button></div>
+                                <div id="tasksList">${workTasks.map((t, idx) => `<div class="task-item"><span>${t.title}</span> <select class="task-status" data-idx="${idx}"><option ${t.status === 'não concluído' ? 'selected' : ''}>não concluído</option><option ${t.status === 'em andamento' ? 'selected' : ''}>em andamento</option><option ${t.status === 'concluído' ? 'selected' : ''}>concluído</option></select> <i class="fas fa-trash" style="cursor:pointer;" data-task-idx="${idx}"></i></div>`).join('')}</div>
+                                <textarea id="dailySummaryWork" rows="2" placeholder="Resumo do dia...">${data.trabalho?.dailySummary || ''}</textarea>
+                                <button id="saveWorkSummaryBtn">Salvar resumo</button>
+                            </div>
+                        </div>
+                    `;
+                    break;
+                case "pet":
+                    const pet = data.petCare || {};
+                    html = `
+                        <div class="card">
+                            <div class="card-header"><h2><i class="fas fa-paw"></i> Java & Carvão</h2></div>
+                            <div class="card-body">
+                                <div class="pet-task"><label><input type="checkbox" id="petFood" ${pet.alimentacaoPet ? 'checked' : ''}> 🍖 Alimentação</label></div>
+                                <div class="pet-task"><label><input type="checkbox" id="petWater" ${pet.agua ? 'checked' : ''}> 💧 Água</label></div>
+                                <div class="pet-task"><label><input type="checkbox" id="petSat" ${pet.satisfacao ? 'checked' : ''}> 😊 Satisfação</label></div>
+                                <div class="pet-task"><label><input type="checkbox" id="petLove" ${pet.carinho ? 'checked' : ''}> ❤️ Carinho</label></div>
+                                <button id="savePetCareBtn">Salvar cuidados</button>
+                            </div>
+                        </div>
+                    `;
+                    break;
+                case "sono":
+                    html = `
+                        <div class="card">
+                            <div class="card-header"><h2><i class="fas fa-moon"></i> Sono</h2><span>Descanso</span></div>
+                            <div class="card-body">
+                                <div class="grid-2col"><div><label>🌙 Início</label><input type="time" id="sleepStart" value="${data.sono?.inicio || '22:00'}"></div>
+                                <div><label>☀️ Fim</label><input type="time" id="sleepEnd" value="${data.sono?.fim || '06:30'}"></div></div>
+                                <button id="analyzeSleepBtn">Analisar sono</button>
+                                <div style="background:#fef9f5; border-radius:28px; padding:12px;">${data.sono?.analysis || 'Clique para analisar'}</div>
+                            </div>
+                        </div>
+                    `;
+                    break;
+                case "social":
+                    const socialReports = data.socialReports || [];
+                    html = `
+                        <div class="card">
+                            <div class="card-header"><h2><i class="fas fa-users"></i> Interações Sociais</h2><span>memórias</span></div>
+                            <div class="card-body">
+                                <input type="text" id="socialDate" placeholder="Data (ex: 2025-03-26)" value="${new Date().toISOString().slice(0,10)}">
+                                <textarea id="socialContent" rows="2" placeholder="O que fez hoje? interações, sentimentos..."></textarea>
+                                <button id="addSocialReportBtn">Salvar relato</button>
+                                <div id="socialReportsList">${socialReports.map(r => `<div class="event-item"><strong>${r.dateStr}</strong><br>${r.content.substring(0,80)} <i class="fas fa-trash-alt" style="float:right;" data-date="${r.dateStr}"></i></div>`).join('')}</div>
+                            </div>
+                        </div>
+                    `;
+                    break;
+                case "produtividade":
+                    html = `
+                        <div class="card">
+                            <div class="card-header"><h2><i class="fas fa-chart-line"></i> Produtividade</h2><span>diária/semanal/mensal</span></div>
+                            <div class="card-body">
+                                <div style="display:flex; gap:8px; margin-bottom:16px;">
+                                    <button id="chartDailyBtn" class="btn-secondary">Diário</button>
+                                    <button id="chartWeeklyBtn" class="btn-secondary">Semanal</button>
+                                    <button id="chartMonthlyBtn" class="btn-secondary">Mensal</button>
+                                </div>
+                                <canvas id="productivityChartCanvas" style="width:100%; max-height:200px;"></canvas>
+                            </div>
+                        </div>
+                    `;
+                    break;
+                case "agenda":
+                    const calendarEvents = data.calendarEvents || [];
+                    const calendarDays = generateCalendar(calendarEvents);
+                    html = `
+                        <div class="card">
+                            <div class="card-header"><h2><i class="fas fa-calendar-alt"></i> Agenda</h2><span>datas importantes</span></div>
+                            <div class="card-body">
+                                <div class="calendar-grid">
+                                    ${['D','S','T','Q','Q','S','S'].map(d => `<div class="calendar-day calendar-day-name">${d}</div>`).join('')}
+                                    ${calendarDays.map(day => `<div class="calendar-day ${day.hasEvent ? 'has-event' : ''}"><div class="calendar-day-number">${day.date}</div></div>`).join('')}
+                                </div>
+                                <input type="date" id="eventDate"><input type="text" id="eventTitle" placeholder="Título evento"><button id="addEventBtn">Adicionar evento</button>
+                                <div id="eventsList">${calendarEvents.map(ev => `<div class="event-item"><span><i class="far fa-calendar-check"></i> ${ev.date} – ${ev.title}</span> <i class="fas fa-trash-alt" data-event-id="${ev.id || ev.title+ev.date}"></i></div>`).join('')}</div>
+                            </div>
+                        </div>
+                    `;
+                    break;
+                default: html = "<div>Selecione um módulo</div>";
+            }
+
+            container.innerHTML = html;
+            // Após inserir o HTML, atachar os listeners específicos da view
+            attachViewListeners();
+        }
+
+        function attachViewListeners() {
+            // Água
+            document.getElementById("waterAdd200")?.addEventListener("click", () => {
+                userData.waterIntake.consumed = Math.min(userData.waterIntake.goal, userData.waterIntake.consumed + 200);
+                saveData(); renderActiveView();
+            });
+            document.getElementById("waterAdd500")?.addEventListener("click", () => {
+                userData.waterIntake.consumed = Math.min(userData.waterIntake.goal, userData.waterIntake.consumed + 500);
+                saveData(); renderActiveView();
+            });
+            document.getElementById("waterReset")?.addEventListener("click", () => {
+                userData.waterIntake.consumed = 0;
+                saveData(); renderActiveView();
+            });
+
+            // Alimentação
+            document.getElementById("saveMealBtn")?.addEventListener("click", () => {
+                const protein = parseFloat(document.getElementById("proteinInput")?.value) || 0;
+                const carbs = parseFloat(document.getElementById("carbsInput")?.value) || 0;
+                let healthyStatus = "";
+                if (protein >= 25 && carbs <= 60) healthyStatus = "✅ Refeição equilibrada!";
+                else if (protein < 15) healthyStatus = "⚠️ Pouca proteína, tente incluir mais fontes magras.";
+                else healthyStatus = "🍽️ Refeição registrada, ajuste conforme objetivo.";
+                userData.alimentacao = { protein, carbs, healthyStatus };
+                saveData(); renderActiveView();
+            });
+
+            // Gym
+            document.getElementById("saveGymPlanBtn")?.addEventListener("click", () => {
+                const newPlan = {};
+                document.querySelectorAll(".gymExerciseInput").forEach(inp => { newPlan[inp.dataset.day] = inp.value; });
+                userData.gym.weeklyPlan = newPlan;
+                saveData(); renderActiveView();
+            });
+            // gym sugestões
+            let activeGymDay = null;
+            const gymInputs = document.querySelectorAll(".gymExerciseInput");
+            gymInputs.forEach(inp => {
+                inp.addEventListener("focus", () => { activeGymDay = inp.getAttribute("data-day"); });
+                inp.addEventListener("click", () => { activeGymDay = inp.getAttribute("data-day"); });
+            });
+            document.querySelectorAll(".exercise-btn").forEach(btn => {
+                btn.addEventListener("click", (e) => {
+                    e.preventDefault();
+                    const exercise = btn.getAttribute("data-exercise");
+                    if (activeGymDay) {
+                        const target = document.querySelector(`.gymExerciseInput[data-day="${activeGymDay}"]`);
+                        if (target) target.value = exercise;
+                        else alert("Selecione um dia primeiro");
+                    } else {
+                        alert("Toque no campo do dia que deseja modificar");
+                    }
+                });
+            });
+
+            // Estudos
+            document.getElementById("saveStudyPlanBtn")?.addEventListener("click", () => {
+                const newSchedule = {};
+                document.querySelectorAll(".studyInput").forEach(inp => { newSchedule[inp.dataset.day] = inp.value; });
+                userData.estudos.weeklySchedule = newSchedule;
+                saveData(); renderActiveView();
+            });
+            document.getElementById("addSummaryBtn")?.addEventListener("click", () => {
+                const summary = prompt("Digite seu resumo/nota:");
+                if (summary) { userData.estudos.summaries.push(summary); saveData(); renderActiveView(); }
+            });
+            document.getElementById("saveDataManipulationBtn")?.addEventListener("click", () => {
+                userData.estudos.dataManipulation = document.getElementById("dataManipulation")?.value;
+                saveData(); renderActiveView();
+            });
+            document.querySelectorAll("[data-summary-idx]").forEach(el => {
+                el.addEventListener("click", () => {
+                    const idx = parseInt(el.dataset.summaryIdx);
+                    userData.estudos.summaries.splice(idx,1);
+                    saveData(); renderActiveView();
+                });
+            });
+
+            // Trabalho
+            document.getElementById("addTaskBtn")?.addEventListener("click", () => {
+                const title = document.getElementById("newTaskTitle")?.value;
+                const status = document.getElementById("newTaskStatus")?.value;
+                if (title) { userData.trabalho.tasks.push({ title, status }); saveData(); renderActiveView(); }
+            });
+            document.querySelectorAll(".task-status").forEach(sel => {
+                sel.addEventListener("change", () => {
+                    const idx = sel.dataset.idx;
+                    if (userData.trabalho.tasks[idx]) userData.trabalho.tasks[idx].status = sel.value;
+                    saveData(); renderActiveView();
+                });
+            });
+            document.querySelectorAll("[data-task-idx]").forEach(icon => {
+                icon.addEventListener("click", () => {
+                    const idx = icon.dataset.taskIdx;
+                    userData.trabalho.tasks.splice(idx,1);
+                    saveData(); renderActiveView();
+                });
+            });
+            document.getElementById("saveWorkSummaryBtn")?.addEventListener("click", () => {
+                userData.trabalho.dailySummary = document.getElementById("dailySummaryWork")?.value;
+                saveData(); renderActiveView();
+            });
+
+            // Pet
+            document.getElementById("savePetCareBtn")?.addEventListener("click", () => {
+                userData.petCare = {
+                    alimentacaoPet: document.getElementById("petFood")?.checked,
+                    agua: document.getElementById("petWater")?.checked,
+                    satisfacao: document.getElementById("petSat")?.checked,
+                    carinho: document.getElementById("petLove")?.checked,
+                    lastUpdate: new Date().toISOString()
+                };
+                saveData(); renderActiveView();
+            });
+
+            // Sono
+            document.getElementById("analyzeSleepBtn")?.addEventListener("click", () => {
+                const start = document.getElementById("sleepStart")?.value;
+                const end = document.getElementById("sleepEnd")?.value;
+                let analysis = "Análise: ";
+                if (start && end) {
+                    const [sh, sm] = start.split(":").map(Number);
+                    const [eh, em] = end.split(":").map(Number);
+                    let duration = (eh*60+em) - (sh*60+sm);
+                    if (duration < 0) duration += 24*60;
+                    const hours = (duration/60).toFixed(1);
+                    analysis = `😴 Duração: ${hours}h. ${hours >= 7 ? "Sono adequado!" : "Tente dormir mais."}`;
+                } else analysis = "Preencha horários.";
+                userData.sono = { inicio: start, fim: end, analysis };
+                saveData(); renderActiveView();
+            });
+
+            // Social
+            document.getElementById("addSocialReportBtn")?.addEventListener("click", () => {
+                const dateStr = document.getElementById("socialDate")?.value;
+                const content = document.getElementById("socialContent")?.value;
+                if (dateStr && content) { userData.socialReports.push({ dateStr, content }); saveData(); renderActiveView(); }
+            });
+            document.querySelectorAll("[data-date]").forEach(del => {
+                del.addEventListener("click", () => {
+                    const date = del.dataset.date;
+                    userData.socialReports = userData.socialReports.filter(r => r.dateStr !== date);
+                    saveData(); renderActiveView();
+                });
+            });
+
+            // Calendário
+            document.getElementById("addEventBtn")?.addEventListener("click", () => {
+                const date = document.getElementById("eventDate")?.value;
+                const title = document.getElementById("eventTitle")?.value;
+                if (date && title) {
+                    userData.calendarEvents.push({ date, title, id: Date.now().toString() });
+                    saveData(); renderActiveView();
+                }
+            });
+            document.querySelectorAll("[data-event-id]").forEach(evDel => {
+                evDel.addEventListener("click", () => {
+                    const id = evDel.dataset.eventId;
+                    userData.calendarEvents = userData.calendarEvents.filter(ev => ev.id !== id);
+                    saveData(); renderActiveView();
+                });
+            });
+
+            // Gráfico (se estiver na view de produtividade)
+            if (activeTab === "produtividade") {
+                renderChart();
+                document.getElementById("chartDailyBtn")?.addEventListener("click", () => renderChart('daily'));
+                document.getElementById("chartWeeklyBtn")?.addEventListener("click", () => renderChart('weekly'));
+                document.getElementById("chartMonthlyBtn")?.addEventListener("click", () => renderChart('monthly'));
+            }
+        }
+
+        function renderChart(periodo = 'daily') {
+            const tasks = userData.trabalho?.tasks || [];
+            const completedCount = tasks.filter(t => t.status === 'concluído').length;
+            const total = tasks.length || 1;
+            const score = (completedCount / total) * 100;
+            let labels = [], values = [];
+            if (periodo === 'daily') { labels = ['Hoje']; values = [score]; }
+            else if (periodo === 'weekly') { labels = ['Seg','Ter','Qua','Qui','Sex','Sáb']; values = [65,70,score,80,75,68]; }
+            else { labels = ['Sem1','Sem2','Sem3','Sem4']; values = [50,68,score,82]; }
+            const ctx = document.getElementById('productivityChartCanvas')?.getContext('2d');
+            if (currentChart) currentChart.destroy();
+            if (ctx) {
+                currentChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: { labels, datasets: [{ label: 'Produtividade %', data: values, backgroundColor: '#e3a587', borderRadius: 12 }] },
+                    options: { responsive: true, maintainAspectRatio: true }
+                });
+            }
+        }
+
+        // Construir a barra inferior com ícones
+        const tabs = [
+            { id: "agua", icon: "fas fa-tint", label: "Água" },
+            { id: "alimentacao", icon: "fas fa-apple-alt", label: "Alim." },
+            { id: "gym", icon: "fas fa-dumbbell", label: "Gym" },
+            { id: "estudos", icon: "fas fa-book-open", label: "Estudos" },
+            { id: "trabalho", icon: "fas fa-briefcase", label: "Trab." },
+            { id: "pet", icon: "fas fa-paw", label: "Pet" },
+            { id: "sono", icon: "fas fa-moon", label: "Sono" },
+            { id: "social", icon: "fas fa-users", label: "Social" },
+            { id: "produtividade", icon: "fas fa-chart-line", label: "Prod." },
+            { id: "agenda", icon: "fas fa-calendar-alt", label: "Agenda" }
+        ];
+
+        function buildBottomBar() {
+            const bar = document.getElementById("bottomTabBar");
+            bar.innerHTML = "";
+            tabs.forEach(tab => {
+                const div = document.createElement("div");
+                div.className = `tab-icon ${activeTab === tab.id ? 'active' : ''}`;
+                div.setAttribute("data-tab", tab.id);
+                div.innerHTML = `<i class="${tab.icon}"></i><span>${tab.label}</span>`;
+                div.addEventListener("click", () => {
+                    activeTab = tab.id;
+                    renderActiveView();
+                    updateActiveTabStyle();
+                });
+                bar.appendChild(div);
+            });
+        }
+
+        function updateActiveTabStyle() {
+            document.querySelectorAll(".tab-icon").forEach(el => {
+                const tabId = el.getAttribute("data-tab");
+                if (tabId === activeTab) el.classList.add("active");
+                else el.classList.remove("active");
+            });
+        }
+
+        // Inicialização
+        window.onload = () => {
+            loadData();
+            const splash = document.getElementById("splash");
+            const appDiv = document.getElementById("app");
+            setTimeout(() => {
+                splash.style.opacity = "0";
+                setTimeout(() => {
+                    splash.style.display = "none";
+                    appDiv.style.display = "flex";
+                    buildBottomBar();
+                    renderActiveView();
+                }, 400);
+            }, 1000);
+        };
+    </script>
+</body>
+</html>
